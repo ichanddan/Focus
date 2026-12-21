@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.telecom.TelecomManager
 import androidx.core.graphics.drawable.toBitmap
@@ -22,7 +22,7 @@ fun protectedPackages(context: Context): Set<String> = buildSet {
     listOf(
         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
         Intent(Settings.ACTION_SETTINGS),
-        Intent(Intent.ACTION_DIAL, Uri.parse("tel:"))
+        Intent(Intent.ACTION_DIAL, "tel:".toUri())
     ).forEach { intent ->
         pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).forEach {
             add(it.activityInfo.packageName)
