@@ -1,6 +1,8 @@
 package app.focus.study
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+import android.app.Notification
+import android.app.NotificationManager
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import org.junit.Assert.*
@@ -18,6 +20,26 @@ import java.util.concurrent.TimeUnit
 @Config(sdk = [34])
 class ServiceTest {
     private val app get() = RuntimeEnvironment.getApplication() as FocusApplication
+
+    @Test fun systemCountdownTracksSessionAndClearsAtExpiry() {
+        shadowOf(app as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        manager.setNotificationsEnabled(true)
+        val controller = Robolectric.buildService(FocusService::class.java).create()
+        app.attachService(controller.get())
+        assertTrue(app.start(setOf("example.video"), 90))
+        val notice = manager.getNotification(Countdown.ID)
+        assertTrue(notice.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(notice.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals(90 * MINUTE, notice.timeoutAfter)
+        assertEquals(app.active!!.start.wall + 90 * MINUTE, notice.`when`)
+        assertNotNull(notice.contentIntent)
+        app.attachService(null)
+        assertTrue(manager.getNotification(Countdown.ID).extras.getString(Notification.EXTRA_TITLE)!!.contains("off"))
+        shadowOf(Looper.getMainLooper()).idleFor(90, TimeUnit.MINUTES)
+        assertNull(manager.getNotification(Countdown.ID))
+        controller.destroy()
+    }
 
     @Test fun serviceEnforcesSelectionThenExpiresAndClearsStorage() {
         val names = setOf("example.video")
@@ -41,6 +63,9 @@ class ServiceTest {
         assertTrue(actions.isEmpty())
         open("example.video")
         assertEquals(listOf(GLOBAL_ACTION_HOME), actions)
+        val intent = shadowOf(app as android.app.Application).nextStartedActivity
+        assertEquals(BlockedActivity::class.java.name, intent.component?.className)
+        assertEquals("example.video", intent.getStringExtra(BlockedActivity.EXTRA))
         app.attachService(null)
         assertNotNull(app.active)
         app.attachService(service)

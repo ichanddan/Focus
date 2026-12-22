@@ -48,6 +48,7 @@ class FocusApplication : Application() {
     private lateinit var file: SessionFile
     private val handler = Handler(Looper.getMainLooper())
     private val expiry = Runnable { checkExpiry() }
+    val countdown by lazy { Countdown(this) }
     private var boot = 0
     var active by mutableStateOf<Session?>(null)
         private set
@@ -70,6 +71,18 @@ class FocusApplication : Application() {
             welcomed = true
             checkExpiry()
         }
+        countdown.sync()
+        registerReceiver(object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+                if (active != null) {
+                    checkExpiry()
+                    countdown.sync()
+                }
+            }
+        }, android.content.IntentFilter().apply {
+            addAction(android.content.Intent.ACTION_TIME_CHANGED)
+            addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
+        })
     }
 
     fun clock() = ClockReading(System.currentTimeMillis(), SystemClock.elapsedRealtime(), boot)
@@ -78,6 +91,7 @@ class FocusApplication : Application() {
         service = value
         checkExpiry()
         value?.watch(active?.packages.orEmpty())
+        countdown.sync()
     }
 
     fun start(names: Set<String>, minutes: Int): Boolean {
@@ -92,6 +106,7 @@ class FocusApplication : Application() {
         active = session
         service?.watch(session.packages)
         checkExpiry()
+        countdown.sync()
         return true
     }
 
@@ -108,6 +123,7 @@ class FocusApplication : Application() {
             completed = true
             service?.watch(emptySet())
             file.clear()
+            countdown.sync()
         }
         return left
     }

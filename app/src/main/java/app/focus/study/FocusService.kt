@@ -9,6 +9,15 @@ import android.widget.Toast
 class FocusService : AccessibilityService() {
     private val app get() = application as FocusApplication
     private var lastNotice = -3000L
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastPackage: String? = null
+    private val fallback = Runnable {
+        val left = app.checkExpiry()
+        if (left > 0) Toast.makeText(this, "Focus blocked this app · ${timerText(left)} left",
+            Toast.LENGTH_SHORT).show()
+    }
+
+    fun onReminderShown() { handler.removeCallbacks(fallback) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -30,22 +39,25 @@ class FocusService : AccessibilityService() {
         if (id !in session.packages) return
         val left = app.checkExpiry()
         if (left <= 0 || id in protectedPackages(this)) return
-        val sentHome = performGlobalAction(GLOBAL_ACTION_HOME)
         val now = SystemClock.elapsedRealtime()
-        if (now - lastNotice >= 2000) {
-            lastNotice = now
-            val label = runCatching {
-                packageManager.getApplicationInfo(id, 0).loadLabel(packageManager).toString().take(30)
-            }.getOrDefault("App")
-            val message = if (sentHome) "$label locked  ·  ${timerText(left)} left"
-                          else "Focus couldn’t return to Home"
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        if (id == lastPackage && now - lastNotice < 500) return
+        lastNotice = now
+        lastPackage = id
+        // Leave the restricted task first, even on phones that limit activity launches.
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        handler.removeCallbacks(fallback)
+        handler.postDelayed(fallback, 1800)
+        runCatching {
+            startActivity(Intent(this, BlockedActivity::class.java)
+                .putExtra(BlockedActivity.EXTRA, id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS))
         }
     }
 
     override fun onInterrupt() = Unit
 
     private fun detach() {
+        handler.removeCallbacks(fallback)
         if (app.service === this) app.attachService(null)
     }
 

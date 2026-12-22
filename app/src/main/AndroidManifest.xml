@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <queries>
         <intent>
             <action android:name="android.settings.SETTINGS" />
@@ -30,6 +31,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".BlockedActivity" android:exported="false"
+            android:taskAffinity="app.focus.study.blocked"
+            android:excludeFromRecents="true" android:noHistory="true"
+            android:launchMode="singleTask" />
         <service android:name=".FocusService" android:exported="true"
             android:label="Focus"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

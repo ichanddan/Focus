@@ -23,38 +23,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun TimerArt(dark: Boolean, label: String, millis: Long) {
-    Landscape(dark, Modifier.fillMaxWidth().heightIn(min = 240.dp)) {
-        Column(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 110.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, fontSize = 12.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
-            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                val value = timerText(millis)
-                val scale = if (value.length > 5) 5.5f else 4.3f
-                val size = with(androidx.compose.ui.platform.LocalDensity.current) {
-                    (maxWidth / scale).toSp().value.coerceAtMost(76f).sp
-                }
-                Text(value, fontSize = size, lineHeight = size * 1.24f, maxLines = 1,
-                    letterSpacing = (-2).sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
 fun DurationPicker(minutes: Int, select: (Int) -> Unit, custom: () -> Unit) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Duration", fontWeight = FontWeight.SemiBold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-            TextButton(onClick = custom) { Text("Custom") }
+            TextButton(onClick = custom) {
+                Icon(Icons.Default.Edit, null, Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Custom")
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(25, 45, 60, 90).forEach { m ->
                 val picked = minutes == m
                 Surface(onClick = { select(m) }, modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(15.dp), color = if (picked) tone.primary else tone.surfaceVariant) {
+                    shape = RoundedCornerShape(16.dp), color = if (picked) Green else tone.surface,
+                    contentColor = if (picked) Ink else tone.onSurface,
+                    border = if (picked) null else BorderStroke(1.dp, tone.outlineVariant)) {
                     Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                        Text("$m min", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, fontSize = 14.sp)
+                        Text("$m min", fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, fontSize = 14.sp)
                     }
                 }
             }
@@ -100,7 +87,8 @@ fun AppRow(app: AppEntry, selected: Boolean? = null, toggle: () -> Unit = {}) {
             Text(app.label, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
             if (app.protected) Muted("Always available")
         }
-        if (selectable) Checkbox(checked = selected == true, onCheckedChange = null)
+        if (selectable) Checkbox(checked = selected == true, onCheckedChange = null,
+            colors = CheckboxDefaults.colors(checkedColor = Green, checkmarkColor = Ink))
     }
 }
 
@@ -139,7 +127,7 @@ fun ColumnScope.Picker(apps: List<AppEntry>?, selected: Set<String>, change: (Se
             TextButton({ change(emptySet()) }, enabled = selected.isNotEmpty()) { Text("Clear all") }
         }
     }
-    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(tone.surface).padding(horizontal = 12.dp)) {
         when {
             apps == null -> item { CircularProgressIndicator() }
             visible.isEmpty() -> item { Muted("No matching apps") }

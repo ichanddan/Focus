@@ -1,6 +1,13 @@
 package app.focus.study
 
+import android.Manifest
+import android.os.Build
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -62,7 +69,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        (application as FocusApplication).checkExpiry()
+        val app = application as FocusApplication
+        app.checkExpiry()
+        if (app.active != null) app.countdown.sync()
         refresh++
     }
 }
@@ -82,6 +91,24 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
     var apps by remember { mutableStateOf<List<AppEntry>?>(null) }
     val active = app.active
     val connected = app.service != null
+    var notifications by remember(refresh) { mutableStateOf(app.countdown.enabled()) }
+    var requested by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        notifications = app.countdown.enabled()
+        app.countdown.sync()
+    }
+    fun enableCountdown() {
+        if (Build.VERSION.SDK_INT >= 33 && !requested &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requested = true
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runCatching {
+                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            }.onFailure { Toast.makeText(context, "Open Focus notification settings", Toast.LENGTH_SHORT).show() }
+        }
+    }
     var left by remember(active) { mutableLongStateOf(active?.remaining(app.clock()) ?: 0L) }
     LaunchedEffect(active, refresh) {
         if (active != null) {
@@ -124,12 +151,23 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
             if (canBack) {
                 IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
             } else {
-                Image(androidx.compose.ui.res.painterResource(R.drawable.mark), null,
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(androidx.compose.ui.graphics.Color(0xFF103F34)))
-                Spacer(Modifier.width(10.dp))
+                Brand()
             }
-            Text("Focus", fontSize = 24.sp, letterSpacing = (-.8).sp, fontWeight = FontWeight.Bold)
+            if (canBack) Text("Focus", fontSize = 23.sp, letterSpacing = (-.8).sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
+            if (page == Page.Home && !app.completed) {
+                IconButton(onClick = {
+                    if (notifications) {
+                        runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
+                    } else enableCountdown()
+                }) {
+                    BadgedBox(badge = { if (!notifications) Badge(containerColor = Green) }) {
+                        Icon(Icons.Default.Notifications, "Countdown notifications", tint = tone.onBackground)
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+            }
             ThemeButton(dark) { app.darkOverride = !dark }
         }
         if (active == null && !app.completed && page == Page.Pick) {
@@ -137,23 +175,21 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
         } else {
             key(page, active, app.completed) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(top = 12.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    .padding(top = 4.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     when {
                         active != null -> {
-                            TimerArt(dark, if (connected) "FOCUS TIME LEFT" else "TIMER ONLY", left)
+                            TimerDial(if (connected) "TIME LEFT" else "TIMER ONLY", left, finish, left.toFloat()/active.duration)
                             if (!connected) {
                                 Text("Blocking is off", color = tone.error, fontWeight = FontWeight.Bold)
                                 Muted("The timer is running, but Focus needs accessibility access to block apps.")
                                 Action("Restore access") { disclosure = true }
                             }
-                            Heading(if (connected) "Stay focused" else "Session in progress")
-                            Muted("Strict mode  ·  Ends at $finish  ·  ${lengthText(active.minutes)} total")
-                            LinearProgressIndicator(progress = { (left.toFloat()/active.duration).coerceIn(0f,1f) },
-                                modifier = Modifier.fillMaxWidth())
+                            if (!notifications) CountdownRow { enableCountdown() }
+                            StrictNote()
                             SelectedList(chosen, selected)
                         }
                         app.completed -> {
-                            Landscape(dark, Modifier.fillMaxWidth().height(210.dp))
+                            Emblem(Icons.Default.Check)
                             Heading("Session complete")
                             Muted("Your apps are available again. Take a moment before your next session.")
                             Action("New session") {
@@ -163,9 +199,9 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
                             }
                         }
                         page == Page.Welcome -> {
-                            Landscape(dark, Modifier.fillMaxWidth().height(220.dp))
+                            Emblem(Icons.Default.Lock)
                             Heading("Make room for study.")
-                            Muted("Choose distracting apps and set a timer. When one opens, Focus sends you back to Home. You may briefly see the app.")
+                            Muted("Pick your distractions and set a timer. Focus sends you Home and shows a reminder when a locked app opens. You might briefly see the app.")
                             Muted("No account, internet or history. Only your active timer and selected app IDs are stored privately on this phone until the session ends.")
                             Action("Get started") {
                                 app.welcomed = true
@@ -182,6 +218,12 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
                             Heading("Ready to lock?")
                             Text("${lengthText(minutes)}  ·  Until $finish", fontSize = 21.sp, fontWeight = FontWeight.Medium)
                             Muted("Strict mode cannot be paused, edited or ended early in Focus. Android settings can still disable blocking.")
+                            if (!notifications) CountdownRow { enableCountdown() }
+                            else Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Notifications, null, tint = tone.primary)
+                                Spacer(Modifier.width(8.dp))
+                                Muted("Live countdown in notifications")
+                            }
                             SelectedList(chosen, selected)
                             Muted("Still available  ·  Calls, Home, Settings, your keyboard, Focus and other essential services.")
                             val allowed = available.filter { !it.protected && it.id !in selected }
@@ -202,29 +244,42 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
                             TextButton(onClick = back, modifier = Modifier.fillMaxWidth()) { Text("Go back") }
                         }
                         else -> {
-                            TimerArt(dark, "SESSION LENGTH", minutes * MINUTE)
+                            TimerDial("STUDY TIME", minutes * MINUTE, finish)
                             if (custom) {
                                 CustomEditor(minutes, { custom = false }) { minutes = it; custom = false }
                                 return@Column
                             }
                             DurationPicker(minutes, { minutes = it }, { custom = true })
-                            Surface(onClick = { page = Page.Pick }, shape = RoundedCornerShape(22.dp)) {
-                                Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.Lock, null, tint = tone.primary)
-                                    Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                                        Text("Apps to lock", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                                        Muted(if (selected.isEmpty()) "Choose distracting apps" else "${selected.size} selected")
+                            Surface(onClick = { page = Page.Pick }, shape = RoundedCornerShape(22.dp),
+                                border = BorderStroke(1.dp, tone.outlineVariant)) {
+                                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(46.dp).background(tone.primaryContainer, RoundedCornerShape(15.dp)),
+                                        contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Lock, null, tint = tone.primary)
                                     }
-                                    Icon(Icons.Default.Edit, "Change selection", tint = tone.primary)
+                                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                        Text("Apps to lock", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                                        Muted(if (selected.isEmpty()) "None selected" else "${selected.size} selected")
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy((-7).dp)) {
+                                        chosen.take(3).forEach { entry ->
+                                            entry.icon?.let { Image(it.asImageBitmap(), null, Modifier.size(32.dp)
+                                                .background(tone.surface, CircleShape).padding(2.dp)) }
+                                        }
+                                    }
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Change selection", tint = tone.onSurfaceVariant)
                                 }
                             }
-                            Muted("Strict mode is on. Once you start, you can’t pause or end the timer in Focus.")
+                            StrictNote()
                             if (!connected) {
                                 Text("Blocking is off", color = tone.error)
                                 Action("Set up blocking") { page = Page.Setup }
                             } else {
                                 Action(if (selected.isEmpty()) "Choose apps" else "Review session") {
-                                    page = if (selected.isEmpty()) Page.Pick else Page.Review
+                                    if (selected.isEmpty()) page = Page.Pick else {
+                                        page = Page.Review
+                                        if (Build.VERSION.SDK_INT >= 33 && !notifications && !requested) enableCountdown()
+                                    }
                                 }
                             }
                         }
@@ -236,7 +291,7 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
     if (disclosure) AlertDialog(
         onDismissRequest = { disclosure = false },
         title = { Text("Allow accessibility access?") },
-        text = { Text("During a session, Focus uses Android’s Accessibility Service to detect the package name of a selected app when it opens and return you to Home.\n\nFocus does not read your screen, messages or typing. It keeps no activity log and sends nothing off your phone. You can turn this access off in Settings at any time.") },
+        text = { Text("During a session, Focus uses Android’s Accessibility Service to detect the package name of a selected app when it opens and show a study reminder after returning you Home.\n\nFocus does not read your screen, messages or typing. It keeps no activity log and sends nothing off your phone. You can turn this access off in Settings at any time.") },
         confirmButton = {
             TextButton(onClick = {
                 disclosure = false
@@ -246,4 +301,19 @@ private fun FocusScreen(app: FocusApplication, dark: Boolean, refresh: Int, draf
         },
         dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Not now") } }
     )
+}
+
+@Composable
+fun CountdownRow(enable: () -> Unit) {
+    Surface(onClick = enable, color = tone.surface, shape = RoundedCornerShape(18.dp)) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Notifications, null, tint = tone.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Countdown is off", fontWeight = FontWeight.SemiBold)
+                Muted("Show time left in notifications")
+            }
+            Text("Enable", color = tone.primary, fontWeight = FontWeight.Bold)
+        }
+    }
 }
