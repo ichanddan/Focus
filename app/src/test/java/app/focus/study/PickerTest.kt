@@ -1,5 +1,7 @@
 package app.focus.study
 
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,15 +11,36 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+
+class SessionDraftTest {
+    @Test fun clearingSelectionSurvivesActivityRecreation() {
+        val draft = SessionDraft()
+        val saved = setOf("test.video")
+        draft.initialize(saved)
+        assertEquals(saved, draft.picked.value)
+        draft.picked.value = emptySet()
+        draft.initialize(saved)
+        assertEquals(emptySet<String>(), draft.picked.value)
+    }
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w390dp-h840dp-notnight")
 class PickerTest {
+    init {
+        // Compose needs a host before its rule runs. Register it only in Robolectric.
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+    }
+
     @get:Rule val screen = createComposeRule()
 
     @Test fun selectAllIgnoresSearchAndExcludesEssentialApps() = with(screen) {

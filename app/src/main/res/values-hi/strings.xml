@@ -7,8 +7,14 @@
     <string name="widget_paused">ब्लॉकिंग बंद है</string>
     <string name="widget_tap_restore">एक्सेस वापस करने के लिए टैप करें</string>
     <string name="widget_relocks">%1$s पर फिर लॉक होगा</string>
-    <string name="widget_apps_until">%1$d ऐप्स · %2$s तक</string>
-    <string name="widget_ready_count">%1$d ऐप्स तैयार</string>
+    <plurals name="widget_apps_until">
+        <item quantity="one">%1$d ऐप · %2$s तक</item>
+        <item quantity="other">%1$d ऐप्स · %2$s तक</item>
+    </plurals>
+    <plurals name="widget_ready_count">
+        <item quantity="one">%1$d ऐप तैयार</item>
+        <item quantity="other">%1$d ऐप्स तैयार</item>
+    </plurals>
     <string name="widget_ready_empty">पढ़ाई शुरू करने के लिए टैप करें</string>
     <string name="widget_start">शुरू</string>
     <string name="notif_complete_title">सेशन पूरा हुआ</string>

@@ -30,8 +30,8 @@ class FocusWidget : AppWidgetProvider() {
             val session = app?.active
             val left = if (session != null && now != null) session.remaining(now) else 0L
             val breakLeft = if (session != null && now != null) session.breakRemaining(now) else 0L
-            val onBreak = breakLeft > 0L
             val connected = app?.service != null
+            val onBreak = connected && breakLeft > 0L
 
             val views = RemoteViews(context.packageName, R.layout.widget_focus)
             val open = PendingIntent.getActivity(
@@ -54,7 +54,7 @@ class FocusWidget : AppWidgetProvider() {
                 val sub = when {
                     !connected -> context.getString(R.string.widget_tap_restore)
                     onBreak -> context.getString(R.string.widget_relocks, time)
-                    else -> context.getString(R.string.widget_apps_until, appsCount, time)
+                    else -> context.resources.getQuantityString(R.plurals.widget_apps_until, appsCount, appsCount, time)
                 }
                 val colorRes = when {
                     !connected -> R.color.countdown_error
@@ -80,7 +80,7 @@ class FocusWidget : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_title, context.getColor(R.color.countdown_title))
                 views.setTextViewText(
                     R.id.widget_subtitle,
-                    if (readyCount > 0) context.getString(R.string.widget_ready_count, readyCount)
+                    if (readyCount > 0) context.resources.getQuantityString(R.plurals.widget_ready_count, readyCount, readyCount)
                     else context.getString(R.string.widget_ready_empty)
                 )
                 views.setViewVisibility(R.id.widget_timer, View.GONE)

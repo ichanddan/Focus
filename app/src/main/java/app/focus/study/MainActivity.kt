@@ -49,6 +49,13 @@ import java.util.Date
 // Keep drafts across rotations, without saving the app list to a state bundle.
 class SessionDraft : ViewModel() {
     val picked = mutableStateOf<Set<String>>(emptySet())
+    private var initialized = false
+
+    fun initialize(lastSelection: Set<String>) {
+        if (initialized) return
+        initialized = true
+        picked.value = lastSelection
+    }
 }
 
 class MainActivity : ComponentActivity() {
@@ -58,9 +65,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val app = application as FocusApplication
-        if (draft.picked.value.isEmpty() && app.prefs.lastSelection.isNotEmpty()) {
-            draft.picked.value = app.prefs.lastSelection
-        }
+        draft.initialize(app.prefs.lastSelection)
         setContent {
             SideEffect {
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -207,8 +212,12 @@ private fun FocusScreen(app: FocusApplication, refresh: Int, draft: SessionDraft
                 change = { picked = it },
                 done = back,
                 profiles = app.prefs.profiles,
-                onSaveProfile = { name, pkgs -> app.saveProfile(name, pkgs) },
-                onDeleteProfile = { id -> app.deleteProfile(id) }
+                onSaveProfile = app::saveProfile,
+                onDeleteProfile = { id ->
+                    if (!app.deleteProfile(id)) {
+                        Toast.makeText(context, "Couldn’t delete this group. Try again.", Toast.LENGTH_SHORT).show()
+                    }
+                }
             )
         } else {
             key(page, active, app.completed) {

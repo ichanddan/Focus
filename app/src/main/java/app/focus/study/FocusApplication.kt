@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 class SessionFile(private val path: File) {
     private val tmp = File(path.parentFile, "${path.name}.tmp")
@@ -49,31 +50,7 @@ class SessionFile(private val path: File) {
                 .put("breakElapsed", it.elapsed)
                 .put("breakBoot", it.boot)
         }
-        val bytes = json.toString().encodeToByteArray()
-        path.parentFile?.mkdirs()
-        try {
-            java.io.FileOutputStream(tmp).use { stream ->
-                stream.write(bytes)
-                stream.fd.sync()
-            }
-            try {
-                java.nio.file.Files.move(
-                    tmp.toPath(),
-                    path.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                java.nio.file.Files.move(
-                    tmp.toPath(),
-                    path.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                )
-            }
-        } catch (e: Exception) {
-            tmp.delete()
-            throw e
-        }
+        check(writeAtomically(path, json.toString().encodeToByteArray()))
         check(read() == s)
     }.isSuccess
 
@@ -130,6 +107,8 @@ class FocusApplication : Application() {
                 }
             }
         }, android.content.IntentFilter().apply {
+            // Handler delays use uptime, but our deadlines include time in deep sleep.
+            addAction(android.content.Intent.ACTION_SCREEN_ON)
             addAction(android.content.Intent.ACTION_TIME_CHANGED)
             addAction(android.content.Intent.ACTION_TIMEZONE_CHANGED)
         })
@@ -150,23 +129,22 @@ class FocusApplication : Application() {
         service?.watch(watching)
     }
 
-    private fun updatePrefs(updated: FocusPrefs) {
+    private fun updatePrefs(updated: FocusPrefs): Boolean {
+        if (!prefsStore.write(updated)) return false
         prefs = updated
-        prefsStore.write(updated)
+        return true
     }
 
     fun saveProfile(name: String, packages: Set<String>): Boolean {
         val clean = name.trim().take(24)
         if (clean.isEmpty() || packages.isEmpty()) return false
-        val id = System.currentTimeMillis().toString(36)
+        val id = UUID.randomUUID().toString()
         val filtered = prefs.profiles.filterNot { it.name.equals(clean, ignoreCase = true) }
-        updatePrefs(prefs.copy(profiles = filtered + AppProfile(id, clean, packages.toSet())))
-        return true
+        return updatePrefs(prefs.copy(profiles = filtered + AppProfile(id, clean, packages.toSet())))
     }
 
-    fun deleteProfile(id: String) {
+    fun deleteProfile(id: String) =
         updatePrefs(prefs.copy(profiles = prefs.profiles.filterNot { it.id == id }))
-    }
 
     fun start(names: Set<String>, minutes: Int): Boolean {
         if (service == null || active != null || minutes !in 1..MAX_MINUTES || names.isEmpty()) return false

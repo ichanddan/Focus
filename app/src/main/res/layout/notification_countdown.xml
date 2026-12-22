@@ -12,6 +12,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:orientation="vertical"
+        android:paddingStart="0dp"
         android:paddingEnd="12dp">
 
         <TextView
@@ -20,7 +21,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/countdown_title"
+            android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -31,7 +32,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/countdown_muted"
+            android:textAppearance="@style/TextAppearance.Compat.Notification"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -47,6 +48,7 @@
         android:layout_height="wrap_content"
         android:gravity="end|center_vertical"
         android:orientation="vertical"
+        android:paddingEnd="0dp"
         android:paddingStart="14dp">
 
         <Chronometer

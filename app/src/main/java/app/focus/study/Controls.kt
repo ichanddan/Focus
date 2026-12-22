@@ -457,7 +457,7 @@ fun ColumnScope.Picker(
     change: (Set<String>) -> Unit,
     done: () -> Unit,
     profiles: List<AppProfile> = emptyList(),
-    onSaveProfile: ((String, Set<String>) -> Unit)? = null,
+    onSaveProfile: ((String, Set<String>) -> Boolean)? = null,
     onDeleteProfile: ((String) -> Unit)? = null
 ) {
     var search by remember { mutableStateOf("") }
@@ -612,6 +612,7 @@ fun ColumnScope.Picker(
 
     if (saveDialog && onSaveProfile != null) {
         var name by remember { mutableStateOf("") }
+        var saveFailed by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { saveDialog = false },
             title = { Text("Save app group", fontWeight = FontWeight.Bold) },
@@ -621,18 +622,25 @@ fun ColumnScope.Picker(
                         fontSize = 13.sp, color = tone.onSurfaceVariant)
                     OutlinedTextField(
                         name,
-                        { if (it.length <= 24) name = it },
+                        {
+                            if (it.length <= 24) {
+                                name = it
+                                saveFailed = false
+                            }
+                        },
+                        isError = saveFailed,
                         singleLine = true,
                         placeholder = { Text("e.g. Social, Exam Mode") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (saveFailed) Text("Couldn’t save this group. Try again.", color = tone.error)
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onSaveProfile(name.trim(), selected)
-                        saveDialog = false
+                        saveFailed = !onSaveProfile(name.trim(), selected)
+                        if (!saveFailed) saveDialog = false
                     },
                     enabled = name.trim().isNotEmpty(),
                     colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Ink)

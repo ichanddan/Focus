@@ -3,6 +3,7 @@ package app.focus.study
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.Intent
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import org.junit.Assert.*
@@ -13,13 +14,76 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ServiceTest {
     private val app get() = RuntimeEnvironment.getApplication() as FocusApplication
+
+    @Test fun denyingNotificationsDoesNotDisableBlockingOrExpiry() {
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        manager.setNotificationsEnabled(false)
+        val controller = Robolectric.buildService(FocusService::class.java).create()
+        val service = controller.get()
+        app.attachService(service)
+        assertTrue(app.start(setOf("example.video"), 1))
+        service.onAccessibilityEvent(AccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+            .apply { packageName = "example.video" })
+        assertEquals(listOf(GLOBAL_ACTION_HOME), shadowOf(service).globalActionsPerformed)
+        assertNull(manager.getNotification(Countdown.ID))
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.MINUTES)
+        assertTrue(app.completed)
+        assertNull(manager.getNotification(Countdown.COMPLETE_ID))
+        controller.destroy()
+    }
+
+    @Test fun wakingAfterDeepSleepResumesBlockingAndExpiresTheSession() {
+        val controller = Robolectric.buildService(FocusService::class.java).create()
+        app.attachService(controller.get())
+        assertTrue(app.start(setOf("example.video"), 10))
+        assertTrue(app.takeBreak(2))
+        fun wakeAfter(minutes: Long) {
+            ShadowSystemClock.simulateDeepSleep(Duration.ofMinutes(minutes))
+            app.sendBroadcast(Intent(Intent.ACTION_SCREEN_ON))
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        wakeAfter(3)
+        assertNull(app.active!!.breakStart)
+        assertTrue(app.active!!.breakUsed)
+        assertEquals(7 * MINUTE, app.active!!.remaining(app.clock()))
+        wakeAfter(7)
+        assertNull(app.active)
+        assertTrue(app.completed)
+        assertFalse(File(app.noBackupFilesDir, "timer").exists())
+        controller.destroy()
+    }
+
+    @Test fun savedGroupsSurviveReloadAndCanBeDeletedIndependently() {
+        val store = PrefsStore(File(app.noBackupFilesDir, "prefs.json"))
+        assertTrue(app.saveProfile("  Study  ", setOf("video")))
+        assertTrue(app.saveProfile("Weekend", setOf("game")))
+        assertEquals(2, app.prefs.profiles.map { it.id }.distinct().size)
+        assertTrue(app.saveProfile("study", setOf("social")))
+        assertEquals(2, app.prefs.profiles.size)
+        app.deleteProfile(app.prefs.profiles.first { it.name == "Weekend" }.id)
+        assertEquals(setOf("social"), store.read().profiles.single().packages)
+        assertEquals(app.prefs, store.read())
+    }
+
+    @Test fun failedProfileWriteDoesNotReportSuccessOrChangeTheList() {
+        val path = File(app.noBackupFilesDir, "prefs.json")
+        assertTrue(path.mkdir())
+        try {
+            assertFalse(app.saveProfile("Study", setOf("video")))
+            assertTrue(app.prefs.profiles.isEmpty())
+        } finally {
+            path.delete()
+        }
+    }
 
     @Test fun systemCountdownTracksSessionAndClearsAtExpiry() {
         shadowOf(app as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
