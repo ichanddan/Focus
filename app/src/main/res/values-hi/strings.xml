@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">Focus</string>
+    <string name="service_description">टाइमर के दौरान Focus जांचता है कि कौन सा ऐप खुला है और चुने हुए ऐप को Home पर वापस भेजता है। यह स्क्रीन की सामग्री नहीं पढ़ता और कोई एक्टिविटी लॉग नहीं भेजता। सारा काम इसी फ़ोन पर होता है।</string>
+    <string name="widget_description">Focus सेशन का लाइव काउंटडाउन और क्विक स्टार्ट</string>
+    <string name="widget_active">ब्लॉकिंग चालू</string>
+    <string name="widget_break">ब्रेक चल रहा है</string>
+    <string name="widget_paused">ब्लॉकिंग बंद है</string>
+    <string name="widget_tap_restore">एक्सेस वापस करने के लिए टैप करें</string>
+    <string name="widget_relocks">%1$s पर फिर लॉक होगा</string>
+    <string name="widget_apps_until">%1$d ऐप्स · %2$s तक</string>
+    <string name="widget_ready_count">%1$d ऐप्स तैयार</string>
+    <string name="widget_ready_empty">पढ़ाई शुरू करने के लिए टैप करें</string>
+    <string name="widget_start">शुरू</string>
+    <string name="notif_complete_title">सेशन पूरा हुआ</string>
+    <string name="notif_complete_text">%1$d मिनट पूरे · आपके ऐप्स अनलॉक हो गए</string>
+    <string name="battery_tip_title">Focus को बैकग्राउंड में चालू रखें</string>
+    <string name="battery_tip_text">iQOO, vivo, Xiaomi या Realme फ़ोनों पर battery optimization बंद रखें या autostart अनुमति दें ताकि सेशन के बीच Focus बंद न हो।</string>
+</resources>

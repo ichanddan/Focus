@@ -38,7 +38,8 @@ class FocusService : AccessibilityService() {
         val session = app.active ?: return
         if (id !in session.packages) return
         val left = app.checkExpiry()
-        if (left <= 0 || id in protectedPackages(this)) return
+        val current = app.active ?: return
+        if (left <= 0 || current.isOnBreak(app.clock()) || id in protectedPackages(this)) return
         val now = SystemClock.elapsedRealtime()
         if (id == lastPackage && now - lastNotice < 500) return
         lastNotice = now

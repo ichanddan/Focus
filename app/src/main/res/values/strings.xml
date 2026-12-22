@@ -1,3 +1,18 @@
 <resources>
+    <string name="app_name">Focus</string>
     <string name="service_description">During a timer, Focus checks which app opens and returns you to Home when a selected app opens. It does not read screen contents or save activity history. All processing stays on this device.</string>
+    <string name="widget_description">Live countdown or quick start for Focus sessions</string>
+    <string name="widget_active">Blocking active</string>
+    <string name="widget_break">On break</string>
+    <string name="widget_paused">Blocking paused</string>
+    <string name="widget_tap_restore">Tap to restore access</string>
+    <string name="widget_relocks">Re-locks at %1$s</string>
+    <string name="widget_apps_until">%1$d apps · until %2$s</string>
+    <string name="widget_ready_count">%1$d apps ready</string>
+    <string name="widget_ready_empty">Tap to start studying</string>
+    <string name="widget_start">Start</string>
+    <string name="notif_complete_title">Session complete</string>
+    <string name="notif_complete_text">%1$d min finished · Your apps are unlocked</string>
+    <string name="battery_tip_title">Keep Focus running in background</string>
+    <string name="battery_tip_text">On iQOO, vivo, Xiaomi or Realme phones, disable battery optimization or allow autostart so Android does not close Focus mid-session.</string>
 </resources>

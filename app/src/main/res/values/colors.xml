@@ -1,3 +1,10 @@
 <resources>
     <color name="icon_green">#34C363</color>
+    <color name="countdown_green">#34C363</color>
+    <color name="countdown_break">#FBBF24</color>
+    <color name="countdown_error">#FF8A80</color>
+    <color name="countdown_title">#F4FCF6</color>
+    <color name="countdown_muted">#ADBCB1</color>
+    <color name="countdown_divider">#26392C</color>
+    <color name="widget_surface">#161F19</color>
 </resources>

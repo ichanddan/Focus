@@ -1,39 +1,39 @@
 # Focus
 
-Focus is an offline study timer for personal Android phones. Pick the apps that interrupt you, confirm a duration from one minute to 24 hours, and start a strict session. Focus has no in-app pause, early unlock, or edit action during a session.
+Focus is a 100% offline study timer and app blocker for personal Android phones. No Firebase, no accounts, no ads, no analytics, and no internet permission.
 
-## Try a session
+## Features
 
-1. Install the debug APK on Android 8.0 or newer.
-2. Read the accessibility disclosure. If you agree, enable **Focus** in Android's accessibility settings and return to the app.
-3. Choose **Apps to lock**. Select individual apps or use **Select all** and uncheck your study tools. Select all applies to the full eligible list even while searching.
-4. Pick a preset or enter hours and minutes under **Custom**. For a first test, choose one minute and one nonessential app.
-5. Review the list and tap **Start strict session**. Opening a selected app should return you to Home with a remaining-time message. When time runs out, open the app normally.
+- **Strict Focus Sessions:** Choose `2 min`, `5 min`, or `60 min` presets, or use the **iOS-style Wheel Bottom Sheet** (`0–12 hr` / `00–59 min`, backend supports up to 24 hr).
+- **Short Break (`> 5 min` sessions):** Take **1 short break** (`1`, `2`, `5 min`, or `10 min` on `30+ min` sessions) directly from the **`Take a break`** pill inside the timer dial. Apps unlock temporarily while the main study timer keeps running and re-lock automatically when the break ends.
+- **App Selection & Saved Groups:** Search launchable apps, filter by **`All / Selected / Safe`**, use **`Select all`** (applies across the full eligible list even while searching), remember your **last selection**, and save reusable **App Groups / Profiles** locally.
+- **Live Countdown & Completion Alert:**
+  - Large right-aligned native `<Chronometer>` countdown notification (`RemoteViews`), switching cleanly between green (`Study session`), amber (`Break time`), and red (`Blocking is off`).
+  - Asks for `POST_NOTIFICATIONS` once on app open; silently skips notifications if denied.
+  - Sends a completion notification with vibration when a session finishes.
+- **Dedicated Blocked Screen:** Launches a clean reminder screen (`BlockedActivity`) after sending you Home when a locked app opens, with a tabular (`tnum`) countdown and fallback `Toast`.
+- **Home Screen Widget:** Lightweight `AppWidgetProvider` showing either a quick-start card or a live countdown chronometer during an active session.
+- **Polish & Localization:** Dark theme, animated `TimerDial` sweep, subtle haptics, English + Hindi strings (`values-hi/strings.xml`), and OEM battery-optimization tips (iQOO/vivo/Xiaomi/Realme).
 
-Focus follows the device theme by default. The moon or sun button changes the appearance for the current app process.
+## Privacy & Storage
 
-## What the lock does
+- **No internet permission, no Firebase, no cloud sync, no usage access, no overlay permission, no screen-content reading, and no usage history.**
+- The Accessibility Service uses `TYPE_WINDOW_STATE_CHANGED` only (`canRetrieveWindowContent="false"`) to compare package names during active locked sessions.
+- All local files live in private `noBackupFilesDir` (`allowBackup="false"`, excluded from cloud backup and device transfer):
+  - `timer` — active session metadata (deleted on expiry)
+  - `prefs.json` — onboarding flag, last app selection, and saved app groups
+- Uninstalling Focus removes all stored data.
 
-An Android accessibility service receives window-state events for selected packages during a session. It requests the Home action when a matching app appears. Focus does not request screen content, overlays, usage history, broad package visibility or internet access.
+## Build and Verify
 
-This is a self-control tool. A target app may briefly appear. Disabling accessibility, force stopping Focus, clearing its storage, or uninstalling it can interrupt blocking. After a reboot, blocking resumes only once Android reconnects the service. The timer uses elapsed time on one boot and the wall clock for recovery across reboots. Changing the clock across reboots can affect recovery.
-
-Focus excludes itself, launcher and system settings handlers, dialers, the input method and essential system components. Selection is a snapshot of launchable apps in the current profile. Websites, background audio, notification actions, other profiles, newly installed apps and floating windows can remain accessible.
-
-## Privacy
-
-There are no accounts, ads, usage logs, analytics or external services. The only application record written to disk is the active package selection and timer metadata in private no-backup storage. It is cleared on expiry or the next check if Android suspended the process. Uninstalling removes the record.
-
-## Build and verify
-
-Use JDK 17, Android SDK platform 36 and the included Gradle wrapper. Set `ANDROID_HOME` or use Android Studio's local SDK configuration. The first build and Robolectric tests need network access to fetch dependencies.
+Use JDK 17, Android SDK platform 36, and the included Gradle wrapper:
 
 ```powershell
 .\gradlew.bat assembleDebug testDebugUnitTest lintDebug
 ```
 
-On macOS or Linux, use `./gradlew` instead. The APK is written to [app/build/outputs/apk/debug/app-debug.apk](app/build/outputs/apk/debug/). Build artifacts and signing keys are excluded from source control.
+Debug APK output: [app/build/outputs/apk/debug/app-debug.apk](app/build/outputs/apk/debug/app-debug.apk).
 
-The automated suite exercises timing, storage, the accessibility callback and Compose screens. Robolectric simulates Android. Verify real transitions, lock-screen recovery, battery saver, reboot, accessibility revocation, calls and uninstall/reinstall on representative devices before distribution. Follow the [device checklist and V1 plan](FOCUS-V1-PLAN.md).
+Release builds enable `minifyEnabled` and `shrinkResources` via [app/proguard-rules.pro](app/proguard-rules.pro).
 
-Google Play distribution requires a separate [AccessibilityService declaration and review](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en).
+For Play Store distribution, AccessibilityService requires a separate [declaration and review](https://support.google.com/googleplay/android-developer/answer/10964491?hl=en). See [FOCUS-V1-PLAN.md](FOCUS-V1-PLAN.md) for the device test checklist.
